@@ -38,7 +38,10 @@ button[type="submit"], #save-edit-btn { background:var(--ink); color:#fff; paddi
 .table-scroll-container { max-height:560px; overflow:auto; }
 table { width:100%; border-collapse:collapse; background:#fff; }
 th, td { padding:12px 14px; text-align:left; border-bottom:1px solid #e6ece9; vertical-align:middle; white-space:nowrap; }
-th { position:sticky; top:0; background:var(--ink); color:var(--cream); font-size:12px; letter-spacing:.04em; text-transform:uppercase; z-index:2; }
+th[data-sort] { cursor:pointer; user-select:none; }
+th[data-sort]:hover { background:#2a3644; }
+th.sort-asc::after { content: " ▲"; font-size:10px; }
+th.sort-desc::after { content: " ▼"; font-size:10px; }
 tr:hover td { background:#F3F7F5; }
 .img-cell-wrapper { width:46px; height:64px; position:relative; cursor:pointer; }
 .item-pic { width:46px; height:64px; object-fit:cover; border-radius:4px; border:1px solid #c9d4ce; background:#E7EEEA; display:flex; align-items:center; justify-content:center; }
