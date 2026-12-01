@@ -115,7 +115,8 @@ tr:hover td { background:#F3F7F5; }
 .shelf-unit { margin-bottom:18px; background:#6B4A32; border-radius:8px; padding:10px 10px 14px; width:100%; }
 .shelf-label { display:flex; justify-content:space-between; align-items:center; color:#F4F1EA; font-weight:700; margin-bottom:8px; }
 .shelf-plank { min-height:92px; display:flex; align-items:flex-end; gap:4px; padding:8px; background:linear-gradient(#8B6244,#6B4A32); border-bottom:8px solid #4A3120; overflow-x:auto; }
-.spine { width:34px; min-width:34px; height:78px; border-radius:2px 2px 0 0; color:#fff; writing-mode:vertical-rl; transform:rotate(180deg); text-align:center; font-size:11px; font-weight:700; padding:6px 2px; overflow:hidden; cursor:grab; box-shadow:inset -3px 0 rgba(0,0,0,.18); background:#3d5a4c; }
+.spine { width:42px; min-width:42px; height:92px; border-radius:2px 2px 0 0; color:#fff; text-align:center; font-size:10px; font-weight:700; padding:3px 2px; overflow:hidden; cursor:grab; box-shadow:inset -4px 0 rgba(0,0,0,.25), inset 2px 0 rgba(255,255,255,.15); background:#3d5a4c; position:relative; display:flex; align-items:center; justify-content:center; }
+.spine-text { writing-mode:vertical-rl; transform:rotate(180deg); background:rgba(0,0,0,.55); padding:3px 4px; border-radius:2px; text-shadow:0 1px 2px rgba(0,0,0,.8); line-height:1.2; }
 .spine:active { cursor:grabbing; }
 .spine.dragging { opacity:0.4; }
 .shelf-plank.drag-over { outline:2px dashed #C4A574; }

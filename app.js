@@ -451,6 +451,9 @@ function updateSummary(rows) {
   dashboard.innerHTML = `<div class="summary-row">
     <div class="summary-card filter-card" data-filter="all"><h4>Books</h4><div class="summary-count">${count}</div></div>
     ${statusCards}
+  </div>
+  <div id="filter-banner" style="display:none;margin-top:10px;">
+    <button type="button" id="clear-filter-btn" class="notes-btn" style="background:#5E6A72;">← Show all books</button>
   </div>`;
   dashboard.querySelectorAll('.filter-card').forEach(card => {
     card.style.cursor = 'pointer';
@@ -460,8 +463,10 @@ function updateSummary(rows) {
       if (type === 'all') {
         lastRenderedRows = [];
         document.getElementById('search-box').value = '';
+        document.getElementById('filter-banner').style.display = 'none';
       } else if (type === 'status') {
         lastRenderedRows = inventoryData.filter(r => String(r.status || '').toLowerCase() === value.toLowerCase());
+        document.getElementById('filter-banner').style.display = 'block';
       }
       currentView = 'table';
       document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
@@ -469,6 +474,15 @@ function updateSummary(rows) {
       renderCurrentView();
     });
   });
+  const clearBtn = document.getElementById('clear-filter-btn');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      lastRenderedRows = [];
+      document.getElementById('search-box').value = '';
+      document.getElementById('filter-banner').style.display = 'none';
+      renderCurrentView();
+    });
+  }
 }
 function renderTable(rows) {
   lastRenderedRows = rows || [];
@@ -573,8 +587,20 @@ function renderShelf(rows) {
       else if (status === 'read') spine.classList.add('read');
       else if (status === 'want') spine.classList.add('want');
       spine.title = `${book.title || ''} by ${book.author || ''}`;
-      spine.textContent = (book.title || 'Untitled').slice(0, 22);
-      spine.addEventListener('click', () => openDetails(book));
+      const titleText = (book.title || 'Untitled').slice(0, 16);
+      const authorText = (book.author || '').split(' ').pop().slice(0, 12);
+      if (book.image) {
+        spine.style.backgroundImage = `url("${book.image}")`;
+        spine.style.backgroundSize = 'cover';
+        spine.style.backgroundPosition = 'center';
+        spine.innerHTML = `<span class="spine-text">${escapeHtml(titleText)}${authorText ? '<br><span style="font-weight:500;opacity:.85;">' + escapeHtml(authorText) + '</span>' : ''}</span>`;
+      } else {
+        spine.innerHTML = `<span class="spine-text">${escapeHtml(titleText)}${authorText ? '<br><span style="font-weight:500;opacity:.85;">' + escapeHtml(authorText) + '</span>' : ''}</span>`;
+      }
+      spine.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openDetails(book);
+      });
       spine.addEventListener('dragstart', (e) => {
         e.dataTransfer.setData('text/plain', book.id);
         spine.classList.add('dragging');
@@ -611,8 +637,9 @@ function renderShelf(rows) {
         if (b) b.order = i;
       });
       await saveInventory();
-      // Light re-render so labels and counts stay correct
-      renderCurrentView();
+      // Stay on shelf view after reorder
+      if (currentView === 'shelf') renderShelf(inventoryData.filter(r => String(r.status || '').toLowerCase() !== 'want'));
+      else renderCurrentView();
     });
     board.appendChild(unit);
   });
@@ -794,23 +821,28 @@ function renderWish(rows) {
   });
 }
 function openDetails(book) {
-  const modal = document.getElementById('details-modal');
-  document.getElementById('details-title').textContent = book.title || 'Book details';
-  const coverEl = document.getElementById('details-cover');
-  if (book.image) {
-    coverEl.innerHTML = `<img src="${book.image}" alt="">`;
-  } else {
-    coverEl.innerHTML = `<div class="item-pic" style="width:120px;height:170px;font-size:48px;">📖</div>`;
+  try {
+    const modal = document.getElementById('details-modal');
+    if (!modal) return;
+    document.getElementById('details-title').textContent = book.title || 'Book details';
+    const coverEl = document.getElementById('details-cover');
+    if (book.image) {
+      coverEl.innerHTML = `<img src="${book.image}" alt="">`;
+    } else {
+      coverEl.innerHTML = `<div class="item-pic" style="width:120px;height:170px;font-size:48px;">📖</div>`;
+    }
+    const info = document.getElementById('details-info');
+    info.innerHTML = `
+      <h4>${escapeHtml(book.title || 'Untitled')}</h4>
+      <p><strong>${escapeHtml(book.author || 'Unknown author')}</strong> · ${escapeHtml(book.year || '')}</p>
+      <p>${escapeHtml(book.genre || '')} · ${escapeHtml(book.format || '')} · ${escapeHtml(book.status || '')}</p>
+      <p>${escapeHtml(book.room || '')} / ${escapeHtml(book.bookshelf || '')} / Shelf ${escapeHtml(book.shelf || '')}</p>
+      <p class="summary">${escapeHtml(book.summary || 'No summary available.')}</p>
+    `;
+    modal.style.display = 'flex';
+  } catch (e) {
+    console.error(e);
   }
-  const info = document.getElementById('details-info');
-  info.innerHTML = `
-    <h4>${escapeHtml(book.title || 'Untitled')}</h4>
-    <p><strong>${escapeHtml(book.author || 'Unknown author')}</strong> · ${escapeHtml(book.year || '')}</p>
-    <p>${escapeHtml(book.genre || '')} · ${escapeHtml(book.format || '')} · ${escapeHtml(book.status || '')}</p>
-    <p>${escapeHtml(book.room || '')} / ${escapeHtml(book.bookshelf || '')} / Shelf ${escapeHtml(book.shelf || '')}</p>
-    <p class="summary">${escapeHtml(book.summary || 'No summary available.')}</p>
-  `;
-  modal.style.display = 'flex';
 }
 document.getElementById('close-details-btn').addEventListener('click', () => {
   document.getElementById('details-modal').style.display = 'none';
