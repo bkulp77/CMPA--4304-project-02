@@ -3,7 +3,7 @@ const tableBody = document.getElementById('table-body');
 let inventoryData = [];
 let lastRenderedRows = [];
 let photoTargetRow = null;
-const HEADERS = ['id','title','author','genre','format','year','isbn','status','quantity','room','bookshelf','shelf','image','summary'];
+const HEADERS = ['id','title','author','genre','format','year','isbn','status','quantity','room','bookshelf','shelf','image','summary','order'];
 
 function escapeCsvField(value) {
   if (value == null) return '';
@@ -476,13 +476,17 @@ function renderShelf(rows) {
   const sortedKeys = Object.keys(groups).sort();
   sortedKeys.forEach(key => {
     const g = groups[key];
+    g.books.sort((a, b) => (parseInt(a.order, 10) || 0) - (parseInt(b.order, 10) || 0));
     const unit = document.createElement('div');
     unit.className = 'shelf-unit';
     unit.innerHTML = `<div class="shelf-label"><span>${escapeHtml(g.room)} · ${escapeHtml(g.bookshelf)} · Shelf ${escapeHtml(g.shelf)}</span><span>${g.books.length} book${g.books.length === 1 ? '' : 's'}</span></div><div class="shelf-plank"></div>`;
     const plank = unit.querySelector('.shelf-plank');
-    g.books.forEach(book => {
+    g.books.forEach((book, idx) => {
+      if (!book.order) book.order = idx;
       const spine = document.createElement('div');
       spine.className = 'spine';
+      spine.draggable = true;
+      spine.dataset.id = book.id;
       const status = String(book.status || '').toLowerCase();
       if (status === 'reading') spine.classList.add('reading');
       else if (status === 'read') spine.classList.add('read');
@@ -490,7 +494,43 @@ function renderShelf(rows) {
       spine.title = `${book.title || ''} by ${book.author || ''}`;
       spine.textContent = (book.title || 'Untitled').slice(0, 22);
       spine.addEventListener('click', () => openDetails(book));
+      spine.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('text/plain', book.id);
+        spine.classList.add('dragging');
+      });
+      spine.addEventListener('dragend', () => spine.classList.remove('dragging'));
       plank.appendChild(spine);
+    });
+    plank.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      plank.classList.add('drag-over');
+    });
+    plank.addEventListener('dragleave', () => plank.classList.remove('drag-over'));
+    plank.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      plank.classList.remove('drag-over');
+      const id = e.dataTransfer.getData('text/plain');
+      const dragged = inventoryData.find(b => String(b.id) === id);
+      if (!dragged) return;
+      // Move to this shelf if different
+      dragged.room = g.room;
+      dragged.bookshelf = g.bookshelf;
+      dragged.shelf = g.shelf;
+      // Reorder within the plank
+      const spines = Array.from(plank.querySelectorAll('.spine'));
+      const after = spines.find(s => {
+        const rect = s.getBoundingClientRect();
+        return e.clientX < rect.left + rect.width / 2;
+      });
+      if (after) plank.insertBefore(plank.querySelector(`[data-id="${id}"]`), after);
+      else plank.appendChild(plank.querySelector(`[data-id="${id}"]`));
+      // Save new order
+      Array.from(plank.querySelectorAll('.spine')).forEach((s, i) => {
+        const b = inventoryData.find(x => String(x.id) === s.dataset.id);
+        if (b) b.order = i;
+      });
+      await saveInventory();
+      renderCurrentView();
     });
     board.appendChild(unit);
   });
