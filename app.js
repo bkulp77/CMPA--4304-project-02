@@ -472,7 +472,7 @@ function renderTable(rows) {
       <td class="edit-bookshelf"></td>
       <td class="edit-shelf"></td>
       <td class="edit-summary"></td>
-      <td><button class="notes-btn next-btn" type="button">Next</button> <button class="notes-btn edit-btn" type="button">Edit</button> <button class="notes-btn lookup-row-btn" type="button">Lookup</button> <button class="notes-btn delete-row-btn" type="button" style="background:#8B3A3A;">Delete</button></td>`;
+      <td><div class="row-actions"><button class="notes-btn next-btn" type="button">Next</button> <button class="notes-btn edit-btn" type="button">Edit</button> <button class="notes-btn lookup-row-btn" type="button">Lookup</button> <button class="notes-btn delete-row-btn" type="button" style="background:#8B3A3A;">Delete</button></div></td>`;
     tr.querySelector('.img-cell-wrapper').addEventListener('click', (event) => {
       event.preventDefault();
       photoTargetRow = row;

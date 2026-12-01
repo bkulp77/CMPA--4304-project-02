@@ -58,7 +58,53 @@ tr:hover td { background:#F3F7F5; }
 .modal-close-x { background:none; border:none; color:#fff; font-size:26px; cursor:pointer; }
 .modal-body { padding:18px; }
 .modal-actions { display:flex; justify-content:flex-end; margin-top:14px; }
-@media (max-width:720px) { body { padding:10px; } .controls, .csv-actions, .view-toggle { flex-direction:column; align-items:stretch; } }
+@media (max-width: 900px) {
+  body { padding: 12px; }
+  header h1 { font-size: 22px; }
+  #item-form { grid-template-columns: 1fr 1fr; }
+  .span-2, .form-actions { grid-column: 1 / -1; }
+  .controls, .csv-actions, .view-toggle { flex-wrap: wrap; }
+  .view-btn { flex: 1; min-width: 120px; text-align: center; }
+  .table-scroll-container { max-height: 70vh; }
+  th, td { padding: 10px 8px; font-size: 14px; }
+  .notes-btn { padding: 6px 8px; font-size: 11px; }
+  .spine { width: 28px; min-width: 28px; height: 70px; font-size: 10px; }
+  .modal-content { width: 95%; max-width: none; }
+  .details-body { flex-direction: column; }
+  .details-cover { width: 100%; text-align: center; }
+  .wish-card { flex-wrap: wrap; }
+  .wish-actions { flex-wrap: wrap; }
+}
+
+@media (max-width: 600px) {
+  body { padding: 8px; }
+  header { padding: 12px 14px; }
+  .brand { gap: 10px; }
+  .mark { width: 36px; height: 36px; font-size: 18px; }
+  header h1 { font-size: 20px; }
+  .entry-panel, .summary-dashboard { padding: 14px; }
+  #item-form { grid-template-columns: 1fr; }
+  .isbn-row { flex-direction: column; align-items: stretch; }
+  .lookup-btn { width: 100%; }
+  .controls { flex-direction: column; align-items: stretch; }
+  .view-toggle { width: 100%; }
+  .view-btn { flex: 1; }
+  .csv-actions { width: 100%; justify-content: stretch; }
+  .csv-btn { flex: 1; text-align: center; justify-content: center; }
+  #search-box { min-width: 0; }
+  th, td { padding: 8px 6px; font-size: 13px; white-space: normal; }
+  .img-cell-wrapper, .item-pic { width: 36px; height: 50px; }
+  .notes-btn { display: inline-block; margin: 2px; }
+  .qty-controls { gap: 2px; }
+  .btn-qty { width: 22px; height: 22px; font-size: 14px; }
+  .shelf-plank { gap: 3px; }
+  .spine { width: 24px; min-width: 24px; height: 64px; font-size: 9px; }
+  .wish-card { padding: 10px; }
+  .wish-actions { width: 100%; }
+  .wish-actions button { flex: 1; }
+  .modal-body { padding: 14px; }
+  .summary-card { min-width: 100px; }
+}
 
 /* Shelf view */
 .shelf-view { padding:16px; margin-bottom:18px; }
