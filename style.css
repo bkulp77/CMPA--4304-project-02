@@ -58,19 +58,21 @@ tr:hover td { background:#F3F7F5; }
 @media (max-width:720px) { body { padding:10px; } .controls, .csv-actions, .view-toggle { flex-direction:column; align-items:stretch; } }
 
 /* Shelf view */
-.shelf-view, .list-view { padding:16px; margin-bottom:18px; }
-.book-card { display:flex; gap:14px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px; align-items:flex-start; }
-.book-card img, .book-card .item-pic { width:50px; height:70px; object-fit:cover; border-radius:4px; flex-shrink:0; }
-.book-card-info { flex:1; }
-.book-card-info h4 { margin:0 0 4px; font-size:16px; }
-.book-card-info p { margin:0 0 4px; font-size:14px; color:var(--muted); }
+.shelf-view { padding:16px; margin-bottom:18px; }
 #shelf-board { max-height:65vh; overflow-y:auto; }
 .shelf-group { margin-bottom:24px; }
 .shelf-group-title { font-weight:700; margin:0 0 8px; color:var(--ink); }
 .shelf-unit { margin-bottom:18px; background:#6B4A32; border-radius:8px; padding:10px 10px 14px; width:100%; }
 .shelf-label { display:flex; justify-content:space-between; align-items:center; color:#F4F1EA; font-weight:700; margin-bottom:8px; }
 .shelf-plank { min-height:92px; display:flex; align-items:flex-end; gap:4px; padding:8px; background:linear-gradient(#8B6244,#6B4A32); border-bottom:8px solid #4A3120; overflow-x:auto; }
-.spine { width:34px; min-width:34px; height:78px; border-radius:2px 2px 0 0; color:#fff; writing-mode:vertical-rl; transform:rotate(180deg); text-align:center; font-size:11px; font-weight:700; padding:6px 2px; overflow:hidden; cursor:default; box-shadow:inset -3px 0 rgba(0,0,0,.18); background:#3d5a4c; }
+.spine { width:34px; min-width:34px; height:78px; border-radius:2px 2px 0 0; color:#fff; writing-mode:vertical-rl; transform:rotate(180deg); text-align:center; font-size:11px; font-weight:700; padding:6px 2px; overflow:hidden; cursor:pointer; box-shadow:inset -3px 0 rgba(0,0,0,.18); background:#3d5a4c; }
+.spine:hover { filter:brightness(1.15); }
+.details-body { display:flex; gap:16px; align-items:flex-start; }
+.details-cover { width:120px; flex-shrink:0; }
+.details-cover img, .details-cover .item-pic { width:120px; height:170px; object-fit:cover; border-radius:6px; }
+#details-info h4 { margin:0 0 6px; font-size:20px; }
+#details-info p { margin:0 0 8px; }
+#details-info .summary { font-size:14px; line-height:1.4; color:#333; max-height:160px; overflow:auto; }
 .spine.reading { background:#2F5D50; }
 .spine.read { background:#5a6b62; }
 .spine.want { background:#C4A574; color:#1C2430; }
