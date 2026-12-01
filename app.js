@@ -512,24 +512,25 @@ function renderShelf(rows) {
       const id = e.dataTransfer.getData('text/plain');
       const dragged = inventoryData.find(b => String(b.id) === id);
       if (!dragged) return;
-      // Move to this shelf if different
-      dragged.room = g.room;
-      dragged.bookshelf = g.bookshelf;
-      dragged.shelf = g.shelf;
-      // Reorder within the plank
-      const spines = Array.from(plank.querySelectorAll('.spine'));
-      const after = spines.find(s => {
+      const spineEl = document.querySelector(`.spine[data-id="${id}"]`);
+      if (!spineEl) return;
+      // Instant visual move
+      const after = Array.from(plank.querySelectorAll('.spine')).find(s => {
         const rect = s.getBoundingClientRect();
         return e.clientX < rect.left + rect.width / 2;
       });
-      if (after) plank.insertBefore(plank.querySelector(`[data-id="${id}"]`), after);
-      else plank.appendChild(plank.querySelector(`[data-id="${id}"]`));
-      // Save new order
+      if (after && after !== spineEl) plank.insertBefore(spineEl, after);
+      else plank.appendChild(spineEl);
+      // Update data
+      dragged.room = g.room;
+      dragged.bookshelf = g.bookshelf;
+      dragged.shelf = g.shelf;
       Array.from(plank.querySelectorAll('.spine')).forEach((s, i) => {
         const b = inventoryData.find(x => String(x.id) === s.dataset.id);
         if (b) b.order = i;
       });
       await saveInventory();
+      // Light re-render so labels and counts stay correct
       renderCurrentView();
     });
     board.appendChild(unit);
