@@ -504,19 +504,22 @@ function renderTable(rows) {
   updateSummary(rows);
   tableBody.innerHTML = '';
   if (!rows.length) {
-    tableBody.innerHTML = '<tr><td colspan="13" style="text-align:center;padding:20px;color:#5E6A72;">The shelf is empty. Add a book above.</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="12" style="text-align:center;padding:20px;color:#5E6A72;">The shelf is empty. Add a book above.</td></tr>';
     return;
   }
   rows.forEach(row => {
     const tr = document.createElement('tr');
     const imagePath = row.image ? String(row.image).trim() : '';
-    const qty = parseInt(row.quantity, 10) || 0;
+    const qty = 1;
+    const hasDup = inventoryData.some(b => b.id !== row.id && (
+      (b.isbn && row.isbn && b.isbn === row.isbn) ||
+      (String(b.title||'').toLowerCase() === String(row.title||'').toLowerCase() && String(b.author||'').toLowerCase() === String(row.author||'').toLowerCase())
+    ));
     tr.innerHTML = `
       <td><div class="img-cell-wrapper" title="Click cover for details">${imagePath ? `<img src="${imagePath}" class="item-pic cover-thumb" alt="">` : '<div class="item-pic cover-thumb" style="display:flex;">📖</div>'}<span class="photo-edit-hint" title="Change photo">+</span></div></td>
       <td class="edit-title"></td><td class="edit-author"></td><td class="edit-genre"></td><td class="edit-format"></td><td class="edit-year"></td>
       <td class="edit-status"></td>
-      <td><div class="qty-controls"><button class="btn-qty minus" type="button">−</button><span>${qty}</span><button class="btn-qty plus" type="button">+</button></div></td>
-      <td class="edit-room"></td>
+      <td class="edit-room">${hasDup ? '<span class="dup-mark" title="Another copy exists">●</span> ' : ''}</td>
       <td class="edit-bookshelf"></td>
       <td class="edit-shelf"></td>
       <td class="edit-summary"></td>
@@ -550,17 +553,6 @@ function renderTable(rows) {
     tr.querySelector('.delete-row-btn').addEventListener('click', async () => {
       if (!confirm(`Delete “${row.title || 'this book'}”?`)) return;
       inventoryData = inventoryData.filter(item => item.id !== row.id);
-      await saveInventory();
-      renderCurrentView();
-    });
-    tr.querySelector('.minus').addEventListener('click', async () => {
-      row.quantity = Math.max(0, (parseInt(row.quantity, 10) || 0) - 1);
-      if (row.quantity === 0) inventoryData = inventoryData.filter(item => item.id !== row.id);
-      await saveInventory();
-      renderCurrentView();
-    });
-    tr.querySelector('.plus').addEventListener('click', async () => {
-      row.quantity = (parseInt(row.quantity, 10) || 0) + 1;
       await saveInventory();
       renderCurrentView();
     });
@@ -912,19 +904,31 @@ document.getElementById('item-form').addEventListener('submit', async (event) =>
   event.preventDefault();
   const button = event.target.querySelector('button[type="submit"]');
   button.disabled = true;
+  const title = document.getElementById('form-title').value.trim();
+  const author = document.getElementById('form-author').value.trim();
+  const isbn = document.getElementById('form-isbn').value.trim();
+  const existing = inventoryData.find(b =>
+    (isbn && b.isbn && b.isbn === isbn) ||
+    (title && String(b.title||'').toLowerCase() === title.toLowerCase() && String(b.author||'').toLowerCase() === author.toLowerCase())
+  );
+  if (existing) {
+    const loc = [existing.room, existing.bookshelf, existing.shelf].filter(Boolean).join(' / ') || 'unknown location';
+    const addAnother = confirm(`You already have “${existing.title}” by ${existing.author} (${loc}).\n\nAdd a second copy with a different location?`);
+    if (!addAnother) { button.disabled = false; return; }
+  }
   let image = pendingCoverImage || '';
   const file = document.getElementById('form-image').files[0];
   if (file) { try { image = await readImage(file); } catch (err) { alert('Could not process photo. Saving without it.'); } }
   inventoryData.push({
     id: String(Date.now()),
-    title: document.getElementById('form-title').value.trim(),
-    author: document.getElementById('form-author').value.trim(),
+    title,
+    author,
     genre: document.getElementById('form-genre').value,
     format: document.getElementById('form-format').value,
     year: document.getElementById('form-year').value.trim(),
-    isbn: document.getElementById('form-isbn').value.trim(),
+    isbn,
     status: document.getElementById('form-status').value,
-    quantity: parseInt(document.getElementById('form-qty').value, 10) || 1,
+    quantity: 1,
     room: document.getElementById('form-room').value.trim(),
     bookshelf: document.getElementById('form-bookshelf').value.trim(),
     shelf: document.getElementById('form-shelf').value.trim(),
@@ -935,7 +939,6 @@ document.getElementById('item-form').addEventListener('submit', async (event) =>
   pendingSummary = '';
   await saveInventory();
   event.target.reset();
-  document.getElementById('form-qty').value = '1';
   button.disabled = false;
   sortItems(inventoryData);
   lastRenderedRows = inventoryData;
