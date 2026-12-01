@@ -98,7 +98,7 @@ async function fillFromBookData(info, preferredIsbn) {
     if (match) genreSelect.value = genreSelect.options[options.indexOf(match)].value;
   }
   pendingCoverImage = '';
-  pendingSummary = info.summary || '';
+  pendingSummary = (info.summary || '').trim();
   if (info.coverUrl) {
     const dataUrl = await fetchCoverAsDataUrl(info.coverUrl);
     pendingCoverImage = dataUrl || info.coverUrl;
@@ -137,6 +137,12 @@ async function tryGoogleBooks(cleanIsbn, title, author, year) {
       coverUrl = (vi.imageLinks.thumbnail || vi.imageLinks.smallThumbnail || '').replace(/^http:/, 'https:');
       if (vi.imageLinks.small) coverUrl = vi.imageLinks.small.replace(/^http:/, 'https:');
     }
+    // Prefer full description; fall back to subtitle or search snippet
+    let summary = vi.description || '';
+    if (!summary && vi.subtitle) summary = vi.subtitle;
+    if (!summary && item.searchInfo && item.searchInfo.textSnippet) {
+      summary = item.searchInfo.textSnippet.replace(/<[^>]+>/g, '');
+    }
     return {
       title: vi.title || '',
       author: (vi.authors && vi.authors[0]) || '',
@@ -144,7 +150,7 @@ async function tryGoogleBooks(cleanIsbn, title, author, year) {
       isbn,
       subjects: vi.categories || [],
       coverUrl,
-      summary: vi.description || ''
+      summary
     };
   } catch (e) {
     return null;
@@ -154,13 +160,13 @@ async function tryGoogleBooks(cleanIsbn, title, author, year) {
 async function tryOpenLibrary(cleanIsbn, title, author, year) {
   let url = '';
   if (cleanIsbn.length >= 10) {
-    url = `https://openlibrary.org/search.json?q=isbn:${cleanIsbn}&fields=title,author_name,first_publish_year,subject,cover_i,isbn&limit=5`;
+    url = `https://openlibrary.org/search.json?q=isbn:${cleanIsbn}&fields=title,author_name,first_publish_year,subject,cover_i,isbn,key&limit=5`;
   } else if (title || author) {
     const params = new URLSearchParams();
     if (title) params.set('title', title);
     if (author) params.set('author', author);
     if (year && /^\d{4}$/.test(year)) params.set('first_publish_year', year);
-    params.set('fields', 'title,author_name,first_publish_year,subject,cover_i,isbn');
+    params.set('fields', 'title,author_name,first_publish_year,subject,cover_i,isbn,key');
     params.set('limit', '5');
     url = `https://openlibrary.org/search.json?${params.toString()}`;
   } else return null;
@@ -181,6 +187,18 @@ async function tryOpenLibrary(cleanIsbn, title, author, year) {
     let coverUrl = '';
     if (doc.cover_i) coverUrl = `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`;
     else if (isbn) coverUrl = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`;
+    // Fetch description from the work record when available
+    let summary = '';
+    if (doc.key) {
+      try {
+        const workRes = await fetch(`https://openlibrary.org${doc.key}.json`);
+        if (workRes.ok) {
+          const work = await workRes.json();
+          const desc = work.description;
+          summary = typeof desc === 'string' ? desc : (desc && desc.value) || '';
+        }
+      } catch (e) { /* ignore */ }
+    }
     return {
       title: doc.title || '',
       author: (doc.author_name && doc.author_name[0]) || '',
@@ -188,7 +206,7 @@ async function tryOpenLibrary(cleanIsbn, title, author, year) {
       isbn,
       subjects: doc.subject || [],
       coverUrl,
-      summary: ''
+      summary
     };
   } catch (e) {
     return null;
@@ -234,6 +252,45 @@ async function lookupBook() {
 }
 
 document.getElementById('lookup-isbn-btn').addEventListener('click', lookupBook);
+
+async function lookupExistingBook(row, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const cleanIsbn = String(row.isbn || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+    const title = row.title || '';
+    const author = row.author || '';
+    const year = row.year || '';
+    if (cleanIsbn.length < 10 && !title && !author) {
+      alert('This book needs an ISBN, title, or author to look up.');
+      return;
+    }
+    let info = await tryGoogleBooks(cleanIsbn, title, author, year);
+    let source = 'Google Books';
+    if (!info || !info.title) {
+      info = await tryOpenLibrary(cleanIsbn, title, author, year);
+      source = 'Open Library';
+    }
+    if (!info || !info.title) {
+      throw new Error('No matching books found');
+    }
+    if (info.title) row.title = info.title;
+    if (info.author) row.author = info.author;
+    if (info.year) row.year = info.year;
+    if (info.isbn && !row.isbn) row.isbn = info.isbn;
+    if (info.summary && info.summary.length > 20) row.summary = info.summary;
+    if (info.coverUrl) {
+      const dataUrl = await fetchCoverAsDataUrl(info.coverUrl);
+      row.image = dataUrl || info.coverUrl;
+    }
+    await saveInventory();
+    renderCurrentView();
+    alert(`Updated from ${source}.`);
+  } catch (err) {
+    alert('Could not look up book: ' + (err.message || err));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Lookup'; }
+  }
+}
 
 function readImage(file) {
   return new Promise((resolve, reject) => {
@@ -325,7 +382,7 @@ function renderTable(rows) {
   updateSummary(rows);
   tableBody.innerHTML = '';
   if (!rows.length) {
-    tableBody.innerHTML = '<tr><td colspan="12" style="text-align:center;padding:20px;color:#5E6A72;">The shelf is empty. Add a book above.</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="13" style="text-align:center;padding:20px;color:#5E6A72;">The shelf is empty. Add a book above.</td></tr>';
     return;
   }
   rows.forEach(row => {
@@ -340,7 +397,8 @@ function renderTable(rows) {
       <td class="edit-room"></td>
       <td class="edit-bookshelf"></td>
       <td class="edit-shelf"></td>
-      <td><button class="notes-btn edit-btn" type="button">Edit</button></td>`;
+      <td class="edit-summary"></td>
+      <td><button class="notes-btn edit-btn" type="button">Edit</button> <button class="notes-btn lookup-row-btn" type="button">Lookup</button></td>`;
     tr.querySelector('.img-cell-wrapper').addEventListener('click', (event) => {
       event.preventDefault();
       photoTargetRow = row;
@@ -355,7 +413,9 @@ function renderTable(rows) {
     bindEditable(tr.querySelector('.edit-room'), row, 'room', escapeHtml(row.room || ''));
     bindEditable(tr.querySelector('.edit-bookshelf'), row, 'bookshelf', escapeHtml(row.bookshelf || ''));
     bindEditable(tr.querySelector('.edit-shelf'), row, 'shelf', escapeHtml(row.shelf || ''));
+    bindEditable(tr.querySelector('.edit-summary'), row, 'summary', escapeHtml((row.summary || '').slice(0, 60) + ((row.summary || '').length > 60 ? '…' : '')));
     tr.querySelector('.edit-btn').addEventListener('click', () => openEdit(row));
+    tr.querySelector('.lookup-row-btn').addEventListener('click', (e) => lookupExistingBook(row, e.target));
     tr.querySelector('.minus').addEventListener('click', async () => {
       row.quantity = Math.max(0, (parseInt(row.quantity, 10) || 0) - 1);
       if (row.quantity === 0) inventoryData = inventoryData.filter(item => item.id !== row.id);
