@@ -497,30 +497,83 @@ function renderShelf(rows) {
 }
 let currentView = 'table';
 function renderCurrentView() {
+  const owned = inventoryData.filter(r => String(r.status || '').toLowerCase() !== 'want');
+  const wanted = inventoryData.filter(r => String(r.status || '').toLowerCase() === 'want');
   const rows = lastRenderedRows.length ? lastRenderedRows : inventoryData;
-  updateSummary(rows);
+  updateSummary(owned);
+  document.getElementById('table-view').style.display = 'none';
+  document.getElementById('shelf-view').style.display = 'none';
+  document.getElementById('wish-view').style.display = 'none';
   if (currentView === 'shelf') {
-    document.getElementById('table-view').style.display = 'none';
     document.getElementById('shelf-view').style.display = 'block';
-    renderShelf(rows);
+    renderShelf(owned.filter(r => rows.includes(r) || !lastRenderedRows.length));
+  } else if (currentView === 'wish') {
+    document.getElementById('wish-view').style.display = 'block';
+    renderWish(wanted);
   } else {
     document.getElementById('table-view').style.display = 'block';
-    document.getElementById('shelf-view').style.display = 'none';
-    renderTable(rows);
+    renderTable(owned);
   }
 }
 document.getElementById('view-table-btn').addEventListener('click', () => {
   currentView = 'table';
   document.getElementById('view-table-btn').classList.add('active');
   document.getElementById('view-shelf-btn').classList.remove('active');
+  document.getElementById('view-wish-btn').classList.remove('active');
   renderCurrentView();
 });
 document.getElementById('view-shelf-btn').addEventListener('click', () => {
   currentView = 'shelf';
   document.getElementById('view-shelf-btn').classList.add('active');
   document.getElementById('view-table-btn').classList.remove('active');
+  document.getElementById('view-wish-btn').classList.remove('active');
   renderCurrentView();
 });
+document.getElementById('view-wish-btn').addEventListener('click', () => {
+  currentView = 'wish';
+  document.getElementById('view-wish-btn').classList.add('active');
+  document.getElementById('view-table-btn').classList.remove('active');
+  document.getElementById('view-shelf-btn').classList.remove('active');
+  renderCurrentView();
+});
+
+function renderWish(rows) {
+  const board = document.getElementById('wish-board');
+  board.innerHTML = '';
+  if (!rows.length) {
+    board.innerHTML = '<p style="text-align:center;color:#5E6A72;padding:20px;">Wish list is empty. Add a book with status “Want”.</p>';
+    return;
+  }
+  rows.forEach(book => {
+    const card = document.createElement('div');
+    card.className = 'wish-card';
+    const img = book.image ? `<img src="${book.image}" alt="">` : '<div class="item-pic" style="width:50px;height:70px;">📖</div>';
+    card.innerHTML = `
+      ${img}
+      <div style="flex:1;">
+        <strong>${escapeHtml(book.title || 'Untitled')}</strong><br>
+        <small>${escapeHtml(book.author || '')} · ${escapeHtml(book.year || '')}</small>
+        <div class="wish-actions">
+          <button type="button" class="notes-btn move-btn">Move to Inventory</button>
+          <button type="button" class="notes-btn edit-wish-btn">Edit</button>
+          <button type="button" class="notes-btn del-wish-btn" style="background:#8B3A3A;">Delete</button>
+        </div>
+      </div>`;
+    card.querySelector('.move-btn').addEventListener('click', async () => {
+      book.status = 'Unread';
+      await saveInventory();
+      renderCurrentView();
+    });
+    card.querySelector('.edit-wish-btn').addEventListener('click', () => openEdit(book));
+    card.querySelector('.del-wish-btn').addEventListener('click', async () => {
+      if (!confirm('Remove this book from the wish list?')) return;
+      inventoryData = inventoryData.filter(item => item.id !== book.id);
+      await saveInventory();
+      renderCurrentView();
+    });
+    board.appendChild(card);
+  });
+}
 function openDetails(book) {
   const modal = document.getElementById('details-modal');
   document.getElementById('details-title').textContent = book.title || 'Book details';
