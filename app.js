@@ -436,20 +436,39 @@ function bindEditable(cell, row, field, display) {
 }
 function updateSummary(rows) {
   const dashboard = document.getElementById('summary');
-  const totals = {};
+  const statusTotals = {};
   let count = 0;
-  let reading = 0;
   (rows || []).forEach(row => {
     const qty = parseInt(row.quantity, 10) || 0;
     if (qty <= 0) return;
     count += qty;
-    if (String(row.status || '').toLowerCase() === 'reading') reading += qty;
-    const genre = String(row.genre || 'Other').trim();
-    totals[genre] = (totals[genre] || 0) + qty;
+    const st = String(row.status || 'Unread').trim();
+    statusTotals[st] = (statusTotals[st] || 0) + qty;
   });
-  const cards = Object.keys(totals).sort().map(genre => `<div class="summary-card"><h4>${escapeHtml(genre)}</h4><div class="summary-count">${totals[genre]}</div></div>`).join('');
-  const badges = Object.keys(totals).sort().map(genre => `<span class="badge">${escapeHtml(genre)}: <strong>${totals[genre]}</strong></span>`).join('');
-  dashboard.innerHTML = `<div class="summary-row"><div class="summary-card"><h4>Books</h4><div class="summary-count">${count}</div></div><div class="summary-card"><h4>Reading</h4><div class="summary-count">${reading}</div></div>${cards}</div><div class="badges">${badges || '<span class="badge">Nothing logged yet</span>'}</div>`;
+  const statusCards = Object.keys(statusTotals).sort().map(st =>
+    `<div class="summary-card filter-card" data-filter="status" data-value="${escapeHtml(st)}"><h4>${escapeHtml(st)}</h4><div class="summary-count">${statusTotals[st]}</div></div>`
+  ).join('');
+  dashboard.innerHTML = `<div class="summary-row">
+    <div class="summary-card filter-card" data-filter="all"><h4>Books</h4><div class="summary-count">${count}</div></div>
+    ${statusCards}
+  </div>`;
+  dashboard.querySelectorAll('.filter-card').forEach(card => {
+    card.style.cursor = 'pointer';
+    card.addEventListener('click', () => {
+      const type = card.dataset.filter;
+      const value = card.dataset.value || '';
+      if (type === 'all') {
+        lastRenderedRows = [];
+        document.getElementById('search-box').value = '';
+      } else if (type === 'status') {
+        lastRenderedRows = inventoryData.filter(r => String(r.status || '').toLowerCase() === value.toLowerCase());
+      }
+      currentView = 'table';
+      document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('view-table-btn').classList.add('active');
+      renderCurrentView();
+    });
+  });
 }
 function renderTable(rows) {
   lastRenderedRows = rows || [];
@@ -472,7 +491,7 @@ function renderTable(rows) {
       <td class="edit-bookshelf"></td>
       <td class="edit-shelf"></td>
       <td class="edit-summary"></td>
-      <td><div class="row-actions"><button class="notes-btn next-btn" type="button">Next</button> <button class="notes-btn edit-btn" type="button">Edit</button> <button class="notes-btn lookup-row-btn" type="button">Lookup</button> <button class="notes-btn delete-row-btn" type="button" style="background:#8B3A3A;">Delete</button></div></td>`;
+      <td><div class="row-actions"><button class="notes-btn next-btn" type="button">Next Read</button> <button class="notes-btn edit-btn" type="button">Edit</button> <button class="notes-btn lookup-row-btn" type="button">Lookup</button> <button class="notes-btn delete-row-btn" type="button" style="background:#8B3A3A;">Delete</button></div></td>`;
     tr.querySelector('.cover-thumb').addEventListener('click', (e) => {
       e.stopPropagation();
       openDetails(row);
@@ -601,7 +620,12 @@ function renderShelf(rows) {
 let currentView = 'table';
 function renderCurrentView() {
   const searchVal = (document.getElementById('search-box').value || '').trim();
-  const base = (searchVal && lastRenderedRows) ? lastRenderedRows : inventoryData;
+  let base = inventoryData;
+  if (searchVal && lastRenderedRows && lastRenderedRows.length) {
+    base = lastRenderedRows;
+  } else if (!searchVal && lastRenderedRows && lastRenderedRows.length && lastRenderedRows !== inventoryData) {
+    base = lastRenderedRows;
+  }
   const owned = base.filter(r => String(r.status || '').toLowerCase() !== 'want');
   const wanted = base.filter(r => String(r.status || '').toLowerCase() === 'want');
   const nextToRead = base.filter(r => String(r.status || '').toLowerCase() === 'next to read');
