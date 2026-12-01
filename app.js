@@ -464,7 +464,7 @@ function renderTable(rows) {
     const imagePath = row.image ? String(row.image).trim() : '';
     const qty = parseInt(row.quantity, 10) || 0;
     tr.innerHTML = `
-      <td><div class="img-cell-wrapper" title="Tap to add or replace photo">${imagePath ? `<img src="${imagePath}" class="item-pic" alt="">` : ''}<div class="item-pic" style="${imagePath ? 'display:none;' : 'display:flex;'}">📖</div><span class="photo-edit-hint">+</span></div></td>
+      <td><div class="img-cell-wrapper" title="Click cover for details">${imagePath ? `<img src="${imagePath}" class="item-pic cover-thumb" alt="">` : '<div class="item-pic cover-thumb" style="display:flex;">📖</div>'}<span class="photo-edit-hint" title="Change photo">+</span></div></td>
       <td class="edit-title"></td><td class="edit-author"></td><td class="edit-genre"></td><td class="edit-format"></td><td class="edit-year"></td>
       <td class="edit-status"></td>
       <td><div class="qty-controls"><button class="btn-qty minus" type="button">−</button><span>${qty}</span><button class="btn-qty plus" type="button">+</button></div></td>
@@ -473,8 +473,12 @@ function renderTable(rows) {
       <td class="edit-shelf"></td>
       <td class="edit-summary"></td>
       <td><div class="row-actions"><button class="notes-btn next-btn" type="button">Next</button> <button class="notes-btn edit-btn" type="button">Edit</button> <button class="notes-btn lookup-row-btn" type="button">Lookup</button> <button class="notes-btn delete-row-btn" type="button" style="background:#8B3A3A;">Delete</button></div></td>`;
-    tr.querySelector('.img-cell-wrapper').addEventListener('click', (event) => {
-      event.preventDefault();
+    tr.querySelector('.cover-thumb').addEventListener('click', (e) => {
+      e.stopPropagation();
+      openDetails(row);
+    });
+    tr.querySelector('.photo-edit-hint').addEventListener('click', (e) => {
+      e.stopPropagation();
       photoTargetRow = row;
       ensurePhotoPicker().click();
     });
