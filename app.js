@@ -544,18 +544,20 @@ function renderShelf(rows) {
 }
 let currentView = 'table';
 function renderCurrentView() {
-  const base = lastRenderedRows.length || document.getElementById('search-box').value ? lastRenderedRows : inventoryData;
+  const searchVal = (document.getElementById('search-box').value || '').trim();
+  const base = (searchVal && lastRenderedRows) ? lastRenderedRows : inventoryData;
   const owned = base.filter(r => String(r.status || '').toLowerCase() !== 'want');
   const wanted = base.filter(r => String(r.status || '').toLowerCase() === 'want');
   updateSummary(inventoryData.filter(r => String(r.status || '').toLowerCase() !== 'want'));
   document.getElementById('table-view').style.display = 'none';
   document.getElementById('shelf-view').style.display = 'none';
-  document.getElementById('wish-view').style.display = 'none';
+  const wishView = document.getElementById('wish-view');
+  if (wishView) wishView.style.display = 'none';
   if (currentView === 'shelf') {
     document.getElementById('shelf-view').style.display = 'block';
     renderShelf(owned);
   } else if (currentView === 'wish') {
-    document.getElementById('wish-view').style.display = 'block';
+    if (wishView) wishView.style.display = 'block';
     renderWish(wanted);
   } else {
     document.getElementById('table-view').style.display = 'block';
@@ -718,8 +720,12 @@ document.getElementById('item-form').addEventListener('submit', async (event) =>
   renderCurrentView();
 });
 document.getElementById('search-box').addEventListener('input', (event) => {
-  const query = event.target.value.toLowerCase();
-  lastRenderedRows = inventoryData.filter(row => ['title','author','genre','format','year','isbn','status','room','bookshelf','shelf','summary'].some(field => String(row[field] || '').toLowerCase().includes(query)));
+  const query = event.target.value.toLowerCase().trim();
+  if (!query) {
+    lastRenderedRows = [];
+  } else {
+    lastRenderedRows = inventoryData.filter(row => ['title','author','genre','format','year','isbn','status','room','bookshelf','shelf','summary'].some(field => String(row[field] || '').toLowerCase().includes(query)));
+  }
   renderCurrentView();
 });
 document.getElementById('csv-download-btn').addEventListener('click', () => {
