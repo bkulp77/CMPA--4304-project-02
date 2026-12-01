@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Inventory</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <div class="brand">
+            <span class="mark" aria-hidden="true">📚</span>
+            <div>
+                <p class="eyebrow">Shelf · Inventory</p>
+                <h1>Books</h1>
+            </div>
+        </div>
+    </header>
+    <div class="container">
+        <div class="notice-banner">
+            <strong>On this device:</strong> Books are stored privately in the browser.
+        </div>
+        <div class="entry-panel">
+            <h3>Add a book</h3>
+            <form id="item-form">
+                <div>
+                    <label for="form-title">Title</label>
+                    <input type="text" id="form-title" required placeholder="e.g. Lonesome Dove">
+                </div>
+                <div>
+                    <label for="form-author">Author</label>
+                    <input type="text" id="form-author" placeholder="e.g. Larry McMurtry">
+                </div>
+                <div>
+                    <label for="form-genre">Genre</label>
+                    <select id="form-genre">
+                        <option>Fiction</option>
+                        <option>Mystery</option>
+                        <option>History</option>
+                        <option>Biography</option>
+                        <option>Science</option>
+                        <option>Sports</option>
+                        <option>Religion</option>
+                        <option>Business</option>
+                        <option>Self-help</option>
+                        <option>Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="form-format">Format</label>
+                    <select id="form-format">
+                        <option>Hardcover</option>
+                        <option>Paperback</option>
+                        <option>Ebook</option>
+                        <option>Audiobook</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="form-year">Year</label>
+                    <input type="text" id="form-year" placeholder="e.g. 1985">
+                </div>
+                <div>
+                    <label for="form-isbn">ISBN</label>
+                    <div class="isbn-row">
+                        <input type="text" id="form-isbn" placeholder="optional — or use title/author">
+                        <button type="button" id="lookup-isbn-btn" class="lookup-btn">Lookup</button>
+                    </div>
+                    <small>Lookup by ISBN, or by title + author (year optional). Tries Google Books then Open Library.</small>
+                </div>
+                <div>
+                    <label for="form-status">Status</label>
+                    <select id="form-status">
+                        <option>Unread</option>
+                        <option>Reading</option>
+                        <option>Read</option>
+                        <option>Want</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="form-qty">Copies</label>
+                    <input type="number" id="form-qty" value="1" min="1">
+                </div>
+                <div>
+                    <label for="form-room">Room</label>
+                    <input type="text" id="form-room" placeholder="e.g. Office">
+                </div>
+                <div>
+                    <label for="form-bookshelf">Bookshelf</label>
+                    <input type="text" id="form-bookshelf" placeholder="e.g. Main">
+                </div>
+                <div>
+                    <label for="form-shelf">Shelf</label>
+                    <input type="text" id="form-shelf" placeholder="e.g. 2">
+                </div>
+                <div>
+                    <label for="form-image">Cover photo</label>
+                    <input type="file" id="form-image" accept="image/*">
+                    <small>Optional. Tap a thumbnail later to replace it.</small>
+                </div>
+                <div class="form-actions">
+                    <button type="submit">Save to shelf</button>
+                </div>
+            </form>
+        </div>
+        <div id="summary" class="summary-dashboard"></div>
+        <div class="controls">
+            <input type="text" id="search-box" placeholder="Search title, author, genre, room, bookshelf, shelf...">
+            <div class="view-toggle">
+                <button type="button" id="view-table-btn" class="view-btn active">Table</button>
+                <button type="button" id="view-shelf-btn" class="view-btn">Bookshelf</button>
+                <button type="button" id="view-wish-btn" class="view-btn">Wish List</button>
+            </div>
+            <div class="csv-actions">
+                <button type="button" id="csv-download-btn" class="csv-btn csv-download">Download CSV</button>
+                <label class="csv-btn csv-upload">
+                    Upload CSV
+                    <input type="file" id="csv-upload-input" accept=".csv,text/csv" hidden>
+                </label>
+            </div>
+        </div>
+        <div id="table-view" class="table-scroll-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Cover</th>
+                        <th>Title</th>
+                        <th>Author</th>
+                        <th>Genre</th>
+                        <th>Format</th>
+                        <th>Year</th>
+                        <th>Status</th>
+                        <th>Copies</th>
+                        <th>Room</th>
+                        <th>Bookshelf</th>
+                        <th>Shelf</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+        <div id="shelf-view" class="shelf-view" style="display:none;">
+            <div id="shelf-board"></div>
+        </div>
+        <div id="list-view" class="list-view" style="display:none;">
+            <div id="list-board"></div>
+        </div>
+    </div>
+    <div id="edit-modal" class="modal-overlay" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="edit-title">Edit book</h3>
+                <button id="close-edit-btn" class="modal-close-x" type="button">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="edit-id">
+                <label for="edit-title-field">Title</label><input type="text" id="edit-title-field">
+                <label for="edit-author">Author</label><input type="text" id="edit-author">
+                <label for="edit-genre">Genre</label><input type="text" id="edit-genre">
+                <label for="edit-format">Format</label><input type="text" id="edit-format">
+                <label for="edit-year">Year</label><input type="text" id="edit-year">
+                <label for="edit-isbn">ISBN</label><input type="text" id="edit-isbn">
+                <label for="edit-status">Status</label><input type="text" id="edit-status">
+                <label for="edit-room">Room</label><input type="text" id="edit-room">
+                <label for="edit-bookshelf">Bookshelf</label><input type="text" id="edit-bookshelf">
+                <label for="edit-shelf">Shelf</label><input type="text" id="edit-shelf">
+                <label for="edit-summary">Summary</label><textarea id="edit-summary" rows="4"></textarea>
+                <div class="modal-actions"><button id="save-edit-btn" type="button">Save changes</button></div>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
