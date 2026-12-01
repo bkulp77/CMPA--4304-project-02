@@ -438,12 +438,18 @@ function updateSummary(rows) {
   const dashboard = document.getElementById('summary');
   const statusTotals = {};
   let count = 0;
-  (rows || []).forEach(row => {
+  let wishCount = 0;
+  (inventoryData || []).forEach(row => {
     const qty = parseInt(row.quantity, 10) || 0;
     if (qty <= 0) return;
-    count += qty;
-    const st = String(row.status || 'Unread').trim();
-    statusTotals[st] = (statusTotals[st] || 0) + qty;
+    const st = String(row.status || 'Unread').trim().toLowerCase();
+    if (st === 'want') {
+      wishCount += qty;
+    } else {
+      count += qty;
+      const label = String(row.status || 'Unread').trim();
+      statusTotals[label] = (statusTotals[label] || 0) + qty;
+    }
   });
   const statusCards = Object.keys(statusTotals).sort().map(st =>
     `<div class="summary-card filter-card" data-filter="status" data-value="${escapeHtml(st)}"><h4>${escapeHtml(st)}</h4><div class="summary-count">${statusTotals[st]}</div></div>`
@@ -451,6 +457,7 @@ function updateSummary(rows) {
   dashboard.innerHTML = `<div class="summary-row">
     <div class="summary-card filter-card" data-filter="all"><h4>Books</h4><div class="summary-count">${count}</div></div>
     ${statusCards}
+    <div class="summary-card filter-card" data-filter="wish"><h4>Wish List</h4><div class="summary-count">${wishCount}</div></div>
   </div>
   <div id="filter-banner" style="display:none;margin-top:10px;">
     <button type="button" id="clear-filter-btn" class="notes-btn" style="background:#5E6A72;">← Show all books</button>
@@ -464,13 +471,20 @@ function updateSummary(rows) {
         lastRenderedRows = [];
         document.getElementById('search-box').value = '';
         document.getElementById('filter-banner').style.display = 'none';
+        currentView = 'table';
       } else if (type === 'status') {
         lastRenderedRows = inventoryData.filter(r => String(r.status || '').toLowerCase() === value.toLowerCase());
         document.getElementById('filter-banner').style.display = 'block';
+        currentView = 'table';
+      } else if (type === 'wish') {
+        currentView = 'wish';
+        lastRenderedRows = [];
+        document.getElementById('search-box').value = '';
+        document.getElementById('filter-banner').style.display = 'none';
       }
-      currentView = 'table';
       document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('view-table-btn').classList.add('active');
+      if (currentView === 'wish') document.getElementById('view-wish-btn').classList.add('active');
+      else document.getElementById('view-table-btn').classList.add('active');
       renderCurrentView();
     });
   });
@@ -480,6 +494,7 @@ function updateSummary(rows) {
       lastRenderedRows = [];
       document.getElementById('search-box').value = '';
       document.getElementById('filter-banner').style.display = 'none';
+      currentView = 'table';
       renderCurrentView();
     });
   }
@@ -693,6 +708,10 @@ document.getElementById('view-shelf-btn').addEventListener('click', () => {
 });
 document.getElementById('view-wish-btn').addEventListener('click', () => {
   currentView = 'wish';
+  lastRenderedRows = [];
+  document.getElementById('search-box').value = '';
+  const banner = document.getElementById('filter-banner');
+  if (banner) banner.style.display = 'none';
   document.getElementById('view-wish-btn').classList.add('active');
   document.getElementById('view-table-btn').classList.remove('active');
   document.getElementById('view-shelf-btn').classList.remove('active');
@@ -783,8 +802,9 @@ function renderNext(rows) {
 
 function renderWish(rows) {
   const board = document.getElementById('wish-board');
+  if (!board) return;
   board.innerHTML = '';
-  if (!rows.length) {
+  if (!rows || !rows.length) {
     board.innerHTML = '<p style="text-align:center;color:#5E6A72;padding:20px;">Wish list is empty. Add a book with status “Want”.</p>';
     return;
   }
