@@ -546,19 +546,31 @@ let currentView = 'table';
 function renderCurrentView() {
   const searchVal = (document.getElementById('search-box').value || '').trim();
   const base = (searchVal && lastRenderedRows) ? lastRenderedRows : inventoryData;
-  const owned = base.filter(r => String(r.status || '').toLowerCase() !== 'want');
+  const owned = base.filter(r => {
+    const s = String(r.status || '').toLowerCase();
+    return s !== 'want' && s !== 'next to read';
+  });
   const wanted = base.filter(r => String(r.status || '').toLowerCase() === 'want');
-  updateSummary(inventoryData.filter(r => String(r.status || '').toLowerCase() !== 'want'));
+  const nextToRead = base.filter(r => String(r.status || '').toLowerCase() === 'next to read');
+  updateSummary(inventoryData.filter(r => {
+    const s = String(r.status || '').toLowerCase();
+    return s !== 'want' && s !== 'next to read';
+  }));
   document.getElementById('table-view').style.display = 'none';
   document.getElementById('shelf-view').style.display = 'none';
   const wishView = document.getElementById('wish-view');
+  const nextView = document.getElementById('next-view');
   if (wishView) wishView.style.display = 'none';
+  if (nextView) nextView.style.display = 'none';
   if (currentView === 'shelf') {
     document.getElementById('shelf-view').style.display = 'block';
     renderShelf(owned);
   } else if (currentView === 'wish') {
     if (wishView) wishView.style.display = 'block';
     renderWish(wanted);
+  } else if (currentView === 'next') {
+    if (nextView) nextView.style.display = 'block';
+    renderNext(nextToRead);
   } else {
     document.getElementById('table-view').style.display = 'block';
     renderTable(owned);
@@ -583,8 +595,85 @@ document.getElementById('view-wish-btn').addEventListener('click', () => {
   document.getElementById('view-wish-btn').classList.add('active');
   document.getElementById('view-table-btn').classList.remove('active');
   document.getElementById('view-shelf-btn').classList.remove('active');
+  document.getElementById('view-next-btn').classList.remove('active');
   renderCurrentView();
 });
+document.getElementById('view-next-btn').addEventListener('click', () => {
+  currentView = 'next';
+  document.getElementById('view-next-btn').classList.add('active');
+  document.getElementById('view-table-btn').classList.remove('active');
+  document.getElementById('view-shelf-btn').classList.remove('active');
+  document.getElementById('view-wish-btn').classList.remove('active');
+  renderCurrentView();
+});
+
+function renderNext(rows) {
+  const board = document.getElementById('next-board');
+  board.innerHTML = '';
+  if (!rows.length) {
+    board.innerHTML = '<p style="text-align:center;color:#5E6A72;padding:20px;">Next to Read is empty. Set a book’s status to “Next to Read”.</p>';
+    return;
+  }
+  rows.sort((a, b) => (parseInt(a.order, 10) || 0) - (parseInt(b.order, 10) || 0));
+  rows.forEach((book, idx) => {
+    const card = document.createElement('div');
+    card.className = 'wish-card';
+    card.draggable = true;
+    card.dataset.id = book.id;
+    const img = book.image ? `<img src="${book.image}" alt="" class="wish-cover" style="cursor:pointer;">` : '<div class="item-pic wish-cover" style="width:50px;height:70px;cursor:pointer;">📖</div>';
+    card.innerHTML = `
+      <span style="font-weight:800;min-width:24px;color:#2F5D50;">${idx + 1}</span>
+      ${img}
+      <div style="flex:1;">
+        <strong>${escapeHtml(book.title || 'Untitled')}</strong><br>
+        <small>${escapeHtml(book.author || '')} · ${escapeHtml(book.year || '')}</small>
+        <div class="wish-actions">
+          <button type="button" class="notes-btn start-btn">Start Reading</button>
+          <button type="button" class="notes-btn edit-next-btn">Edit</button>
+          <button type="button" class="notes-btn remove-next-btn">Remove</button>
+        </div>
+      </div>`;
+    const cover = card.querySelector('.wish-cover');
+    if (cover) cover.addEventListener('click', () => openDetails(book));
+    card.querySelector('.start-btn').addEventListener('click', async () => {
+      book.status = 'Reading';
+      await saveInventory();
+      renderCurrentView();
+    });
+    card.querySelector('.edit-next-btn').addEventListener('click', () => openEdit(book));
+    card.querySelector('.remove-next-btn').addEventListener('click', async () => {
+      book.status = 'Unread';
+      await saveInventory();
+      renderCurrentView();
+    });
+    card.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', book.id);
+      card.style.opacity = '0.5';
+    });
+    card.addEventListener('dragend', () => { card.style.opacity = '1'; });
+    board.appendChild(card);
+  });
+  board.addEventListener('dragover', (e) => e.preventDefault());
+  board.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const id = e.dataTransfer.getData('text/plain');
+    const cards = Array.from(board.querySelectorAll('.wish-card'));
+    const dragged = cards.find(c => c.dataset.id === id);
+    if (!dragged) return;
+    const after = cards.find(c => {
+      const rect = c.getBoundingClientRect();
+      return e.clientY < rect.top + rect.height / 2;
+    });
+    if (after && after !== dragged) board.insertBefore(dragged, after);
+    else board.appendChild(dragged);
+    Array.from(board.querySelectorAll('.wish-card')).forEach((c, i) => {
+      const b = inventoryData.find(x => String(x.id) === c.dataset.id);
+      if (b) b.order = i;
+    });
+    await saveInventory();
+    renderCurrentView();
+  });
+}
 
 function renderWish(rows) {
   const board = document.getElementById('wish-board');
