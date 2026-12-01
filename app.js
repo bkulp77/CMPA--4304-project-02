@@ -511,15 +511,16 @@ function renderTable(rows) {
     const tr = document.createElement('tr');
     const imagePath = row.image ? String(row.image).trim() : '';
     const qty = 1;
-    const hasDup = inventoryData.some(b => b.id !== row.id && (
+    const copies = inventoryData.filter(b =>
       (b.isbn && row.isbn && b.isbn === row.isbn) ||
       (String(b.title||'').toLowerCase() === String(row.title||'').toLowerCase() && String(b.author||'').toLowerCase() === String(row.author||'').toLowerCase())
-    ));
+    );
+    const copyNum = copies.length > 1 ? copies.findIndex(b => b.id === row.id) + 1 : 0;
     tr.innerHTML = `
       <td><div class="img-cell-wrapper" title="Click cover for details">${imagePath ? `<img src="${imagePath}" class="item-pic cover-thumb" alt="">` : '<div class="item-pic cover-thumb" style="display:flex;">📖</div>'}<span class="photo-edit-hint" title="Change photo">+</span></div></td>
       <td class="edit-title"></td><td class="edit-author"></td><td class="edit-genre"></td><td class="edit-format"></td><td class="edit-year"></td>
       <td class="edit-status"></td>
-      <td class="edit-room">${hasDup ? '<span class="dup-mark" title="Another copy exists">●</span> ' : ''}</td>
+      <td class="edit-room"></td>
       <td class="edit-bookshelf"></td>
       <td class="edit-shelf"></td>
       <td class="edit-summary"></td>
@@ -533,7 +534,7 @@ function renderTable(rows) {
       photoTargetRow = row;
       ensurePhotoPicker().click();
     });
-    bindEditable(tr.querySelector('.edit-title'), row, 'title', `<strong>${escapeHtml(row.title || '')}</strong>`);
+    bindEditable(tr.querySelector('.edit-title'), row, 'title', `${copyNum > 1 ? '<span class="dup-mark" title="Additional copy">Copy ' + copyNum + '</span> ' : ''}<strong>${escapeHtml(row.title || '')}</strong>`);
     bindEditable(tr.querySelector('.edit-author'), row, 'author', escapeHtml(row.author || ''));
     bindEditable(tr.querySelector('.edit-genre'), row, 'genre', escapeHtml(row.genre || ''));
     bindEditable(tr.querySelector('.edit-format'), row, 'format', escapeHtml(row.format || ''));
