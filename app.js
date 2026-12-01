@@ -114,46 +114,42 @@ async function tryGoogleBooks(cleanIsbn, title, author, year) {
     if (title) parts.push(`intitle:${encodeURIComponent(title)}`);
     if (author) parts.push(`inauthor:${encodeURIComponent(author)}`);
     q = parts.join('+');
-  } else return null;
+  } else return [];
   const url = `https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=5`;
   try {
     const res = await fetch(url);
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const data = await res.json();
     const items = data.items || [];
-    if (!items.length) return null;
-    let item = items[0];
-    if (year && /^\d{4}$/.test(year)) {
-      const ym = items.find(it => (it.volumeInfo.publishedDate || '').startsWith(year));
-      if (ym) item = ym;
-    }
-    const vi = item.volumeInfo || {};
-    const ids = vi.industryIdentifiers || [];
-    const isbn13 = ids.find(i => i.type === 'ISBN_13');
-    const isbn10 = ids.find(i => i.type === 'ISBN_10');
-    const isbn = (isbn13 && isbn13.identifier) || (isbn10 && isbn10.identifier) || cleanIsbn || '';
-    let coverUrl = '';
-    if (vi.imageLinks) {
-      coverUrl = (vi.imageLinks.thumbnail || vi.imageLinks.smallThumbnail || '').replace(/^http:/, 'https:');
-      if (vi.imageLinks.small) coverUrl = vi.imageLinks.small.replace(/^http:/, 'https:');
-    }
-    // Prefer full description; fall back to subtitle or search snippet
-    let summary = vi.description || '';
-    if (!summary && vi.subtitle) summary = vi.subtitle;
-    if (!summary && item.searchInfo && item.searchInfo.textSnippet) {
-      summary = item.searchInfo.textSnippet.replace(/<[^>]+>/g, '');
-    }
-    return {
-      title: vi.title || '',
-      author: (vi.authors && vi.authors[0]) || '',
-      year: (vi.publishedDate || '').slice(0, 4),
-      isbn,
-      subjects: vi.categories || [],
-      coverUrl,
-      summary
-    };
+    return items.map(item => {
+      const vi = item.volumeInfo || {};
+      const ids = vi.industryIdentifiers || [];
+      const isbn13 = ids.find(i => i.type === 'ISBN_13');
+      const isbn10 = ids.find(i => i.type === 'ISBN_10');
+      const isbn = (isbn13 && isbn13.identifier) || (isbn10 && isbn10.identifier) || cleanIsbn || '';
+      let coverUrl = '';
+      if (vi.imageLinks) {
+        coverUrl = (vi.imageLinks.thumbnail || vi.imageLinks.smallThumbnail || '').replace(/^http:/, 'https:');
+        if (vi.imageLinks.small) coverUrl = vi.imageLinks.small.replace(/^http:/, 'https:');
+      }
+      let summary = vi.description || '';
+      if (!summary && vi.subtitle) summary = vi.subtitle;
+      if (!summary && item.searchInfo && item.searchInfo.textSnippet) {
+        summary = item.searchInfo.textSnippet.replace(/<[^>]+>/g, '');
+      }
+      return {
+        title: vi.title || '',
+        author: (vi.authors && vi.authors[0]) || '',
+        year: (vi.publishedDate || '').slice(0, 4),
+        isbn,
+        subjects: vi.categories || [],
+        coverUrl,
+        summary,
+        source: 'Google Books'
+      };
+    }).filter(b => b.title);
   } catch (e) {
-    return null;
+    return [];
   }
 }
 
@@ -169,48 +165,86 @@ async function tryOpenLibrary(cleanIsbn, title, author, year) {
     params.set('fields', 'title,author_name,first_publish_year,subject,cover_i,isbn,key');
     params.set('limit', '5');
     url = `https://openlibrary.org/search.json?${params.toString()}`;
-  } else return null;
+  } else return [];
   try {
     const res = await fetch(url);
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const data = await res.json();
     const docs = data.docs || [];
-    if (!docs.length) return null;
-    let doc = docs[0];
-    if (year && /^\d{4}$/.test(year) && cleanIsbn.length < 10) {
-      const ym = docs.find(d => String(d.first_publish_year) === year);
-      if (ym) doc = ym;
+    const results = [];
+    for (const doc of docs) {
+      const isbnList = doc.isbn || [];
+      const isbn13 = isbnList.find(i => String(i).replace(/[^0-9]/g, '').length === 13);
+      const isbn = isbn13 || isbnList[0] || cleanIsbn || '';
+      let coverUrl = '';
+      if (doc.cover_i) coverUrl = `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`;
+      else if (isbn) coverUrl = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`;
+      let summary = '';
+      if (doc.key) {
+        try {
+          const workRes = await fetch(`https://openlibrary.org${doc.key}.json`);
+          if (workRes.ok) {
+            const work = await workRes.json();
+            const desc = work.description;
+            summary = typeof desc === 'string' ? desc : (desc && desc.value) || '';
+          }
+        } catch (e) { /* ignore */ }
+      }
+      results.push({
+        title: doc.title || '',
+        author: (doc.author_name && doc.author_name[0]) || '',
+        year: doc.first_publish_year || '',
+        isbn,
+        subjects: doc.subject || [],
+        coverUrl,
+        summary,
+        source: 'Open Library'
+      });
     }
-    const isbnList = doc.isbn || [];
-    const isbn13 = isbnList.find(i => String(i).replace(/[^0-9]/g, '').length === 13);
-    const isbn = isbn13 || isbnList[0] || cleanIsbn || '';
-    let coverUrl = '';
-    if (doc.cover_i) coverUrl = `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`;
-    else if (isbn) coverUrl = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`;
-    // Fetch description from the work record when available
-    let summary = '';
-    if (doc.key) {
-      try {
-        const workRes = await fetch(`https://openlibrary.org${doc.key}.json`);
-        if (workRes.ok) {
-          const work = await workRes.json();
-          const desc = work.description;
-          summary = typeof desc === 'string' ? desc : (desc && desc.value) || '';
-        }
-      } catch (e) { /* ignore */ }
-    }
-    return {
-      title: doc.title || '',
-      author: (doc.author_name && doc.author_name[0]) || '',
-      year: doc.first_publish_year || '',
-      isbn,
-      subjects: doc.subject || [],
-      coverUrl,
-      summary
-    };
+    return results.filter(b => b.title);
   } catch (e) {
-    return null;
+    return [];
   }
+}
+
+function showBookPicker(candidates, onSelect) {
+  const existing = document.getElementById('book-picker');
+  if (existing) existing.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'book-picker';
+  overlay.className = 'modal-overlay';
+  overlay.style.display = 'flex';
+  overlay.innerHTML = `
+    <div class="modal-content" style="max-width:640px;">
+      <div class="modal-header">
+        <h3>Select the correct book</h3>
+        <button class="modal-close-x" type="button">&times;</button>
+      </div>
+      <div class="modal-body" style="max-height:70vh;overflow:auto;">
+        ${candidates.map((c, i) => `
+          <div class="picker-row" data-index="${i}" style="display:flex;gap:12px;padding:10px;border-bottom:1px solid #ddd;cursor:pointer;">
+            <div style="width:60px;flex-shrink:0;">${c.coverUrl ? `<img src="${c.coverUrl}" style="width:60px;height:85px;object-fit:cover;border-radius:4px;">` : '<div style="width:60px;height:85px;background:#eee;display:flex;align-items:center;justify-content:center;">📖</div>'}</div>
+            <div style="flex:1;">
+              <strong>${escapeHtml(c.title)}</strong><br>
+              ${escapeHtml(c.author)} · ${escapeHtml(c.year || '')}<br>
+              <small>${escapeHtml(c.isbn || '')} · ${escapeHtml(c.source)}</small>
+              ${c.summary ? `<p style="margin:6px 0 0;font-size:13px;color:#444;max-height:48px;overflow:hidden;">${escapeHtml(c.summary.slice(0, 140))}…</p>` : ''}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  overlay.querySelector('.modal-close-x').addEventListener('click', () => overlay.remove());
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+  overlay.querySelectorAll('.picker-row').forEach(row => {
+    row.addEventListener('click', () => {
+      const idx = parseInt(row.dataset.index, 10);
+      overlay.remove();
+      onSelect(candidates[idx]);
+    });
+  });
 }
 
 async function lookupBook() {
@@ -231,18 +265,14 @@ async function lookupBook() {
       return;
     }
 
-    let info = await tryGoogleBooks(cleanIsbn, title, author, year);
-    let source = 'Google Books';
-    if (!info || !info.title) {
-      info = await tryOpenLibrary(cleanIsbn, title, author, year);
-      source = 'Open Library';
-    }
-    if (!info || !info.title) {
-      throw new Error('No matching books found in Google Books or Open Library');
-    }
+    let candidates = await tryGoogleBooks(cleanIsbn, title, author, year);
+    if (!candidates.length) candidates = await tryOpenLibrary(cleanIsbn, title, author, year);
+    if (!candidates.length) throw new Error('No matching books found');
 
-    await fillFromBookData(info, cleanIsbn.length >= 10 ? cleanIsbn : null);
-    alert(`Book details filled from ${source}. Cover and summary (if available) will be saved with the book.`);
+    showBookPicker(candidates, async (info) => {
+      await fillFromBookData(info, cleanIsbn.length >= 10 ? cleanIsbn : null);
+      alert(`Selected from ${info.source}. Cover and summary will be saved with the book.`);
+    });
   } catch (err) {
     alert('Could not look up book: ' + (err.message || err));
   } finally {
@@ -264,27 +294,24 @@ async function lookupExistingBook(row, btn) {
       alert('This book needs an ISBN, title, or author to look up.');
       return;
     }
-    let info = await tryGoogleBooks(cleanIsbn, title, author, year);
-    let source = 'Google Books';
-    if (!info || !info.title) {
-      info = await tryOpenLibrary(cleanIsbn, title, author, year);
-      source = 'Open Library';
-    }
-    if (!info || !info.title) {
-      throw new Error('No matching books found');
-    }
-    if (info.title) row.title = info.title;
-    if (info.author) row.author = info.author;
-    if (info.year) row.year = info.year;
-    if (info.isbn && !row.isbn) row.isbn = info.isbn;
-    if (info.summary && info.summary.length > 20) row.summary = info.summary;
-    if (info.coverUrl) {
-      const dataUrl = await fetchCoverAsDataUrl(info.coverUrl);
-      row.image = dataUrl || info.coverUrl;
-    }
-    await saveInventory();
-    renderCurrentView();
-    alert(`Updated from ${source}.`);
+    let candidates = await tryGoogleBooks(cleanIsbn, title, author, year);
+    if (!candidates.length) candidates = await tryOpenLibrary(cleanIsbn, title, author, year);
+    if (!candidates.length) throw new Error('No matching books found');
+
+    showBookPicker(candidates, async (info) => {
+      if (info.title) row.title = info.title;
+      if (info.author) row.author = info.author;
+      if (info.year) row.year = info.year;
+      if (info.isbn && !row.isbn) row.isbn = info.isbn;
+      if (info.summary && info.summary.length > 20) row.summary = info.summary;
+      if (info.coverUrl) {
+        const dataUrl = await fetchCoverAsDataUrl(info.coverUrl);
+        row.image = dataUrl || info.coverUrl;
+      }
+      await saveInventory();
+      renderCurrentView();
+      alert(`Updated from ${info.source}.`);
+    });
   } catch (err) {
     alert('Could not look up book: ' + (err.message || err));
   } finally {
