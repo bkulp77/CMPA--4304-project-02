@@ -425,7 +425,7 @@ function renderTable(rows) {
       <td class="edit-bookshelf"></td>
       <td class="edit-shelf"></td>
       <td class="edit-summary"></td>
-      <td><button class="notes-btn edit-btn" type="button">Edit</button> <button class="notes-btn lookup-row-btn" type="button">Lookup</button> <button class="notes-btn delete-row-btn" type="button" style="background:#8B3A3A;">Delete</button></td>`;
+      <td><button class="notes-btn next-btn" type="button">Next</button> <button class="notes-btn edit-btn" type="button">Edit</button> <button class="notes-btn lookup-row-btn" type="button">Lookup</button> <button class="notes-btn delete-row-btn" type="button" style="background:#8B3A3A;">Delete</button></td>`;
     tr.querySelector('.img-cell-wrapper').addEventListener('click', (event) => {
       event.preventDefault();
       photoTargetRow = row;
@@ -442,6 +442,11 @@ function renderTable(rows) {
     bindEditable(tr.querySelector('.edit-shelf'), row, 'shelf', escapeHtml(row.shelf || ''));
     bindEditable(tr.querySelector('.edit-summary'), row, 'summary', escapeHtml((row.summary || '').slice(0, 60) + ((row.summary || '').length > 60 ? '…' : '')));
     tr.querySelector('.edit-btn').addEventListener('click', () => openEdit(row));
+    tr.querySelector('.next-btn').addEventListener('click', async () => {
+      row.status = 'Next to Read';
+      await saveInventory();
+      renderCurrentView();
+    });
     tr.querySelector('.lookup-row-btn').addEventListener('click', (e) => lookupExistingBook(row, e.target));
     tr.querySelector('.delete-row-btn').addEventListener('click', async () => {
       if (!confirm(`Delete “${row.title || 'this book'}”?`)) return;
@@ -546,16 +551,10 @@ let currentView = 'table';
 function renderCurrentView() {
   const searchVal = (document.getElementById('search-box').value || '').trim();
   const base = (searchVal && lastRenderedRows) ? lastRenderedRows : inventoryData;
-  const owned = base.filter(r => {
-    const s = String(r.status || '').toLowerCase();
-    return s !== 'want' && s !== 'next to read';
-  });
+  const owned = base.filter(r => String(r.status || '').toLowerCase() !== 'want');
   const wanted = base.filter(r => String(r.status || '').toLowerCase() === 'want');
   const nextToRead = base.filter(r => String(r.status || '').toLowerCase() === 'next to read');
-  updateSummary(inventoryData.filter(r => {
-    const s = String(r.status || '').toLowerCase();
-    return s !== 'want' && s !== 'next to read';
-  }));
+  updateSummary(inventoryData.filter(r => String(r.status || '').toLowerCase() !== 'want'));
   document.getElementById('table-view').style.display = 'none';
   document.getElementById('shelf-view').style.display = 'none';
   const wishView = document.getElementById('wish-view');
@@ -617,12 +616,12 @@ function renderNext(rows) {
   rows.sort((a, b) => (parseInt(a.order, 10) || 0) - (parseInt(b.order, 10) || 0));
   rows.forEach((book, idx) => {
     const card = document.createElement('div');
-    card.className = 'wish-card';
+    card.className = 'wish-card next-card';
     card.draggable = true;
     card.dataset.id = book.id;
     const img = book.image ? `<img src="${book.image}" alt="" class="wish-cover" style="cursor:pointer;">` : '<div class="item-pic wish-cover" style="width:50px;height:70px;cursor:pointer;">📖</div>';
     card.innerHTML = `
-      <span style="font-weight:800;min-width:24px;color:#2F5D50;">${idx + 1}</span>
+      <span class="next-num" style="font-weight:800;min-width:28px;color:#2F5D50;font-size:18px;">${idx + 1}</span>
       ${img}
       <div style="flex:1;">
         <strong>${escapeHtml(book.title || 'Untitled')}</strong><br>
@@ -634,44 +633,49 @@ function renderNext(rows) {
         </div>
       </div>`;
     const cover = card.querySelector('.wish-cover');
-    if (cover) cover.addEventListener('click', () => openDetails(book));
-    card.querySelector('.start-btn').addEventListener('click', async () => {
+    if (cover) cover.addEventListener('click', (e) => { e.stopPropagation(); openDetails(book); });
+    card.querySelector('.start-btn').addEventListener('click', async (e) => {
+      e.stopPropagation();
       book.status = 'Reading';
       await saveInventory();
       renderCurrentView();
     });
-    card.querySelector('.edit-next-btn').addEventListener('click', () => openEdit(book));
-    card.querySelector('.remove-next-btn').addEventListener('click', async () => {
+    card.querySelector('.edit-next-btn').addEventListener('click', (e) => { e.stopPropagation(); openEdit(book); });
+    card.querySelector('.remove-next-btn').addEventListener('click', async (e) => {
+      e.stopPropagation();
       book.status = 'Unread';
       await saveInventory();
       renderCurrentView();
     });
     card.addEventListener('dragstart', (e) => {
+      e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', book.id);
-      card.style.opacity = '0.5';
+      setTimeout(() => card.classList.add('dragging'), 0);
     });
-    card.addEventListener('dragend', () => { card.style.opacity = '1'; });
+    card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    card.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const dragging = board.querySelector('.dragging');
+      if (!dragging || dragging === card) return;
+      const rect = card.getBoundingClientRect();
+      const after = e.clientY > rect.top + rect.height / 2;
+      if (after) card.parentNode.insertBefore(dragging, card.nextSibling);
+      else card.parentNode.insertBefore(dragging, card);
+    });
     board.appendChild(card);
   });
   board.addEventListener('dragover', (e) => e.preventDefault());
   board.addEventListener('drop', async (e) => {
     e.preventDefault();
-    const id = e.dataTransfer.getData('text/plain');
-    const cards = Array.from(board.querySelectorAll('.wish-card'));
-    const dragged = cards.find(c => c.dataset.id === id);
-    if (!dragged) return;
-    const after = cards.find(c => {
-      const rect = c.getBoundingClientRect();
-      return e.clientY < rect.top + rect.height / 2;
-    });
-    if (after && after !== dragged) board.insertBefore(dragged, after);
-    else board.appendChild(dragged);
-    Array.from(board.querySelectorAll('.wish-card')).forEach((c, i) => {
+    // Update numbers and save order
+    Array.from(board.querySelectorAll('.next-card')).forEach((c, i) => {
+      const num = c.querySelector('.next-num');
+      if (num) num.textContent = i + 1;
       const b = inventoryData.find(x => String(x.id) === c.dataset.id);
       if (b) b.order = i;
     });
     await saveInventory();
-    renderCurrentView();
   });
 }
 

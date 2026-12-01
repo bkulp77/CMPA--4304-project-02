@@ -80,5 +80,7 @@ tr:hover td { background:#F3F7F5; }
 .spine.want { background:#C4A574; color:#1C2430; }
 .wish-card { display:flex; gap:12px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px; align-items:flex-start; }
 .wish-card img { width:50px; height:70px; object-fit:cover; border-radius:4px; }
-.wish-actions { display:flex; gap:6px; margin-top:8px; }
+.next-card.dragging { opacity: 0.4; }
+.next-card { cursor: grab; }
+.next-card:active { cursor: grabbing; }
 .wish-actions button { font-size:12px; padding:6px 10px; }
