@@ -596,7 +596,7 @@ function renderWish(rows) {
   rows.forEach(book => {
     const card = document.createElement('div');
     card.className = 'wish-card';
-    const img = book.image ? `<img src="${book.image}" alt="">` : '<div class="item-pic" style="width:50px;height:70px;">📖</div>';
+    const img = book.image ? `<img src="${book.image}" alt="" class="wish-cover" style="cursor:pointer;">` : '<div class="item-pic wish-cover" style="width:50px;height:70px;cursor:pointer;">📖</div>';
     card.innerHTML = `
       ${img}
       <div style="flex:1;">
@@ -608,6 +608,8 @@ function renderWish(rows) {
           <button type="button" class="notes-btn del-wish-btn" style="background:#8B3A3A;">Delete</button>
         </div>
       </div>`;
+    const cover = card.querySelector('.wish-cover');
+    if (cover) cover.addEventListener('click', () => openDetails(book));
     card.querySelector('.move-btn').addEventListener('click', async () => {
       book.status = 'Unread';
       await saveInventory();
