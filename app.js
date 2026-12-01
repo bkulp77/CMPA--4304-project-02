@@ -425,7 +425,7 @@ function renderTable(rows) {
       <td class="edit-bookshelf"></td>
       <td class="edit-shelf"></td>
       <td class="edit-summary"></td>
-      <td><button class="notes-btn edit-btn" type="button">Edit</button> <button class="notes-btn lookup-row-btn" type="button">Lookup</button></td>`;
+      <td><button class="notes-btn edit-btn" type="button">Edit</button> <button class="notes-btn lookup-row-btn" type="button">Lookup</button> <button class="notes-btn delete-row-btn" type="button" style="background:#8B3A3A;">Delete</button></td>`;
     tr.querySelector('.img-cell-wrapper').addEventListener('click', (event) => {
       event.preventDefault();
       photoTargetRow = row;
@@ -443,6 +443,12 @@ function renderTable(rows) {
     bindEditable(tr.querySelector('.edit-summary'), row, 'summary', escapeHtml((row.summary || '').slice(0, 60) + ((row.summary || '').length > 60 ? '…' : '')));
     tr.querySelector('.edit-btn').addEventListener('click', () => openEdit(row));
     tr.querySelector('.lookup-row-btn').addEventListener('click', (e) => lookupExistingBook(row, e.target));
+    tr.querySelector('.delete-row-btn').addEventListener('click', async () => {
+      if (!confirm(`Delete “${row.title || 'this book'}”?`)) return;
+      inventoryData = inventoryData.filter(item => item.id !== row.id);
+      await saveInventory();
+      renderCurrentView();
+    });
     tr.querySelector('.minus').addEventListener('click', async () => {
       row.quantity = Math.max(0, (parseInt(row.quantity, 10) || 0) - 1);
       if (row.quantity === 0) inventoryData = inventoryData.filter(item => item.id !== row.id);
@@ -538,16 +544,16 @@ function renderShelf(rows) {
 }
 let currentView = 'table';
 function renderCurrentView() {
-  const owned = inventoryData.filter(r => String(r.status || '').toLowerCase() !== 'want');
-  const wanted = inventoryData.filter(r => String(r.status || '').toLowerCase() === 'want');
-  const rows = lastRenderedRows.length ? lastRenderedRows : inventoryData;
-  updateSummary(owned);
+  const base = lastRenderedRows.length || document.getElementById('search-box').value ? lastRenderedRows : inventoryData;
+  const owned = base.filter(r => String(r.status || '').toLowerCase() !== 'want');
+  const wanted = base.filter(r => String(r.status || '').toLowerCase() === 'want');
+  updateSummary(inventoryData.filter(r => String(r.status || '').toLowerCase() !== 'want'));
   document.getElementById('table-view').style.display = 'none';
   document.getElementById('shelf-view').style.display = 'none';
   document.getElementById('wish-view').style.display = 'none';
   if (currentView === 'shelf') {
     document.getElementById('shelf-view').style.display = 'block';
-    renderShelf(owned.filter(r => rows.includes(r) || !lastRenderedRows.length));
+    renderShelf(owned);
   } else if (currentView === 'wish') {
     document.getElementById('wish-view').style.display = 'block';
     renderWish(wanted);
