@@ -78,6 +78,13 @@
                     </select>
                 </div>
                 <div>
+                    <label for="form-reader">Read by</label>
+                    <select id="form-reader" multiple style="height:80px;">
+                        <option value="">— Select —</option>
+                    </select>
+                    <small>Hold Ctrl/Cmd to select multiple</small>
+                </div>
+                <div>
                     <label for="form-room">Room</label>
                     <input type="text" id="form-room" placeholder="e.g. Office">
                 </div>
@@ -101,6 +108,15 @@
         </div>
         <div id="summary" class="summary-dashboard"></div>
         <div class="controls">
+            <select id="user-filter" style="padding:10px;border-radius:8px;min-width:160px;">
+                <option value="">All users</option>
+            </select>
+            <select id="user-mode" style="padding:10px;border-radius:8px;">
+                <option value="has">Has read</option>
+                <option value="hasnot">Has not read</option>
+            </select>
+            <input type="text" id="add-user-input" placeholder="Add user" style="padding:10px;border-radius:8px;width:140px;">
+            <button type="button" id="add-user-btn" class="notes-btn">Add</button>
             <input type="text" id="search-box" placeholder="Search title, author, genre, room, bookshelf, shelf...">
             <div class="view-toggle">
                 <button type="button" id="view-table-btn" class="view-btn active">Table</button>
@@ -127,6 +143,7 @@
                         <th data-sort="format">Format</th>
                         <th data-sort="year">Year</th>
                         <th data-sort="status">Status</th>
+                        <th data-sort="reader">Read by</th>
                         <th data-sort="room">Room</th>
                         <th data-sort="bookshelf">Bookshelf</th>
                         <th data-sort="shelf">Shelf</th>
@@ -162,6 +179,9 @@
                 <label for="edit-year">Year</label><input type="text" id="edit-year">
                 <label for="edit-isbn">ISBN</label><input type="text" id="edit-isbn">
                 <label for="edit-status">Status</label><input type="text" id="edit-status">
+                <label for="edit-reader">Read by</label>
+                <select id="edit-reader" multiple style="height:80px;"><option value="">— Select —</option></select>
+                <small>Hold Ctrl/Cmd to select multiple</small>
                 <label for="edit-room">Room</label><input type="text" id="edit-room">
                 <label for="edit-bookshelf">Bookshelf</label><input type="text" id="edit-bookshelf">
                 <label for="edit-shelf">Shelf</label><input type="text" id="edit-shelf">

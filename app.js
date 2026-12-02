@@ -3,7 +3,7 @@ const tableBody = document.getElementById('table-body');
 let inventoryData = [];
 let lastRenderedRows = [];
 let photoTargetRow = null;
-const HEADERS = ['id','title','author','genre','format','year','isbn','status','quantity','room','bookshelf','shelf','image','summary','order'];
+const HEADERS = ['id','title','author','genre','format','year','isbn','status','quantity','room','bookshelf','shelf','image','summary','order','reader'];
 
 function escapeCsvField(value) {
   if (value == null) return '';
@@ -434,11 +434,78 @@ function bindEditable(cell, row, field, display) {
     input.addEventListener('blur', () => finish(true));
   });
 }
+const USERS_KEY = 'bookInventoryUsers';
+function getStoredUsers() {
+  try { return JSON.parse(localStorage.getItem(USERS_KEY) || '[]'); } catch (e) { return []; }
+}
+function getUsers() {
+  const set = new Set(getStoredUsers());
+  inventoryData.forEach(r => {
+    const name = String(r.reader || '').trim();
+    if (name) set.add(name);
+  });
+  return Array.from(set).sort();
+}
+document.getElementById('add-user-btn').addEventListener('click', () => {
+  const input = document.getElementById('add-user-input');
+  const name = input.value.trim();
+  if (!name) return;
+  const users = getStoredUsers();
+  if (!users.includes(name)) {
+    users.push(name);
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  }
+  input.value = '';
+  refreshUserFilter();
+});
+function getSelectedReaders(selectId) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return '';
+  return Array.from(sel.selectedOptions).map(o => o.value).filter(Boolean).join(', ');
+}
+function setSelectedReaders(selectId, value) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  const names = String(value || '').split(',').map(s => s.trim()).filter(Boolean);
+  Array.from(sel.options).forEach(o => { o.selected = names.includes(o.value); });
+}
+function refreshUserFilter() {
+  const users = getUsers();
+  const opts = '<option value="">— Select —</option>' + users.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+  ['form-reader', 'edit-reader', 'user-filter'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const current = el.value;
+    if (id === 'user-filter') {
+      el.innerHTML = '<option value="">All users</option>' + users.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+    } else {
+      el.innerHTML = opts;
+    }
+    if (current) el.value = current;
+  });
+}
+document.getElementById('user-filter').addEventListener('change', applyUserFilter);
+document.getElementById('user-mode').addEventListener('change', applyUserFilter);
+function applyUserFilter() {
+  const user = document.getElementById('user-filter').value;
+  const mode = document.getElementById('user-mode').value;
+  if (!user) {
+    lastRenderedRows = [];
+  } else if (mode === 'hasnot') {
+    lastRenderedRows = inventoryData.filter(r => !String(r.reader || '').toLowerCase().split(',').map(s => s.trim()).includes(user.toLowerCase()) && String(r.status || '').toLowerCase() !== 'want');
+  } else {
+    lastRenderedRows = inventoryData.filter(r => String(r.reader || '').toLowerCase().split(',').map(s => s.trim()).includes(user.toLowerCase()));
+  }
+  document.getElementById('filter-banner').style.display = user ? 'block' : 'none';
+  currentView = 'table';
+  renderCurrentView();
+}
 function updateSummary(rows) {
   const dashboard = document.getElementById('summary');
   const statusTotals = {};
   let count = 0;
   let wishCount = 0;
+  let unreadCount = 0;
   (inventoryData || []).forEach(row => {
     const qty = parseInt(row.quantity, 10) || 0;
     if (qty <= 0) return;
@@ -449,6 +516,7 @@ function updateSummary(rows) {
       count += qty;
       const label = String(row.status || 'Unread').trim();
       statusTotals[label] = (statusTotals[label] || 0) + qty;
+      if (!String(row.reader || '').trim()) unreadCount += qty;
     }
   });
   const statusCards = Object.keys(statusTotals).sort().map(st =>
@@ -456,6 +524,7 @@ function updateSummary(rows) {
   ).join('');
   dashboard.innerHTML = `<div class="summary-row">
     <div class="summary-card filter-card" data-filter="all"><h4>Books</h4><div class="summary-count">${count}</div></div>
+    <div class="summary-card filter-card" data-filter="unread"><h4>No Reader</h4><div class="summary-count">${unreadCount}</div></div>
     ${statusCards}
     <div class="summary-card filter-card" data-filter="wish"><h4>Wish List</h4><div class="summary-count">${wishCount}</div></div>
   </div>
@@ -481,6 +550,10 @@ function updateSummary(rows) {
         lastRenderedRows = [];
         document.getElementById('search-box').value = '';
         document.getElementById('filter-banner').style.display = 'none';
+      } else if (type === 'unread') {
+        lastRenderedRows = inventoryData.filter(r => !String(r.reader || '').trim() && String(r.status || '').toLowerCase() !== 'want');
+        document.getElementById('filter-banner').style.display = 'block';
+        currentView = 'table';
       }
       document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
       if (currentView === 'wish') document.getElementById('view-wish-btn').classList.add('active');
@@ -520,6 +593,7 @@ function renderTable(rows) {
       <td><div class="img-cell-wrapper" title="Click cover for details">${imagePath ? `<img src="${imagePath}" class="item-pic cover-thumb" alt="">` : '<div class="item-pic cover-thumb" style="display:flex;">📖</div>'}<span class="photo-edit-hint" title="Change photo">+</span></div></td>
       <td class="edit-title"></td><td class="edit-author"></td><td class="edit-genre"></td><td class="edit-format"></td><td class="edit-year"></td>
       <td class="edit-status"></td>
+      <td class="edit-reader"></td>
       <td class="edit-room"></td>
       <td class="edit-bookshelf"></td>
       <td class="edit-shelf"></td>
@@ -540,6 +614,7 @@ function renderTable(rows) {
     bindEditable(tr.querySelector('.edit-format'), row, 'format', escapeHtml(row.format || ''));
     bindEditable(tr.querySelector('.edit-year'), row, 'year', escapeHtml(row.year || ''));
     bindEditable(tr.querySelector('.edit-status'), row, 'status', escapeHtml(row.status || ''));
+    bindEditable(tr.querySelector('.edit-reader'), row, 'reader', escapeHtml(row.reader || ''));
     bindEditable(tr.querySelector('.edit-room'), row, 'room', escapeHtml(row.room || ''));
     bindEditable(tr.querySelector('.edit-bookshelf'), row, 'bookshelf', escapeHtml(row.bookshelf || ''));
     bindEditable(tr.querySelector('.edit-shelf'), row, 'shelf', escapeHtml(row.shelf || ''));
@@ -874,6 +949,8 @@ function openEdit(row) {
   document.getElementById('edit-year').value = row.year || '';
   document.getElementById('edit-isbn').value = row.isbn || '';
   document.getElementById('edit-status').value = row.status || '';
+  document.getElementById('edit-reader').value = '';
+  setSelectedReaders('edit-reader', row.reader);
   document.getElementById('edit-room').value = row.room || '';
   document.getElementById('edit-bookshelf').value = row.bookshelf || '';
   document.getElementById('edit-shelf').value = row.shelf || '';
@@ -891,6 +968,7 @@ document.getElementById('save-edit-btn').addEventListener('click', async () => {
   match.year = document.getElementById('edit-year').value.trim();
   match.isbn = document.getElementById('edit-isbn').value.trim();
   match.status = document.getElementById('edit-status').value.trim();
+  match.reader = getSelectedReaders('edit-reader');
   match.room = document.getElementById('edit-room').value.trim();
   match.bookshelf = document.getElementById('edit-bookshelf').value.trim();
   match.shelf = document.getElementById('edit-shelf').value.trim();
@@ -929,6 +1007,7 @@ document.getElementById('item-form').addEventListener('submit', async (event) =>
     year: document.getElementById('form-year').value.trim(),
     isbn,
     status: document.getElementById('form-status').value,
+    reader: getSelectedReaders('form-reader'),
     quantity: 1,
     room: document.getElementById('form-room').value.trim(),
     bookshelf: document.getElementById('form-bookshelf').value.trim(),
@@ -973,7 +1052,7 @@ document.getElementById('search-box').addEventListener('input', (event) => {
   if (!query) {
     lastRenderedRows = [];
   } else {
-    lastRenderedRows = inventoryData.filter(row => ['title','author','genre','format','year','isbn','status','room','bookshelf','shelf','summary'].some(field => String(row[field] || '').toLowerCase().includes(query)));
+    lastRenderedRows = inventoryData.filter(row => ['title','author','genre','format','year','isbn','status','room','bookshelf','shelf','summary','reader'].some(field => String(row[field] || '').toLowerCase().includes(query)));
   }
   renderCurrentView();
 });
@@ -1010,3 +1089,4 @@ inventoryData = parseCsv(localStorage.getItem(STORAGE_KEY) || '');
 sortItems(inventoryData);
 lastRenderedRows = inventoryData;
 renderCurrentView();
+refreshUserFilter();
